@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} · Аркуш</title>
+  <link rel="stylesheet" href="/static/shop.css">
+</head>
+<body>
+  <header class="top">
+    <div class="frame bar">
+      <a class="brand" href="/">Аркуш</a>
+      <nav aria-label="Розділи магазину">
+        <a href="/" {{if eq .Section "catalog"}}aria-current="page"{{end}}>Каталог</a>
+        <a href="/cart" {{if eq .Section "cart"}}aria-current="page"{{end}}>Кошик</a>
+        <a href="/manage" {{if eq .Section "manage"}}aria-current="page"{{end}}>Товари</a>
+        <a href="/analytics" {{if eq .Section "analytics"}}aria-current="page"{{end}}>Аналітика</a>
+      </nav>
+    </div>
+  </header>
+  <main class="frame">
+    <div class="heading">
+      <h1>{{.Title}}</h1>
+      {{if eq .Section "catalog"}}<p>Канцелярія для навчання та роботи</p>{{end}}
+    </div>
+    {{if .Notice}}<p class="notice ok" role="status">{{.Notice}}</p>{{end}}
+    {{if .Error}}<p class="notice bad" role="alert">{{.Error}}</p>{{end}}
+
+    {{if eq .Section "catalog"}}
+    <section class="cards" aria-label="Каталог товарів">
+      {{range .Products}}
+      <article class="card">
+        <p class="category">{{.Category}}</p>
+        <h2>{{.Name}}</h2>
+        <p class="description">{{.Description}}</p>
+        <div class="card-actions">
+          <strong>{{money .Price}}</strong>
+          <form method="post" action="/cart/{{.ID}}/add">
+            <label class="sr" for="qty-{{.ID}}">Кількість — {{.Name}}</label>
+            <input id="qty-{{.ID}}" name="quantity" type="number" min="1" max="99" value="1" required>
+            <button type="submit">До кошика</button>
+          </form>
+        </div>
+      </article>
+      {{else}}
+      <p class="empty">Каталог порожній. <a href="/manage">Додати товар</a></p>
+      {{end}}
+    </section>
+    {{end}}
+
+    {{if eq .Section "manage"}}
+    <div class="manage">
+      <form class="panel editor" method="post" action="/products">
+        <h2>Додати товар</h2>
+        <label for="name">Назва</label>
+        <input id="name" name="name" maxlength="80" value="{{.Draft.Name}}" required>
+        <label for="category">Розділ</label>
+        <input id="category" name="category" maxlength="48" value="{{.Draft.Category}}" required>
+        <label for="price">Ціна, ₴</label>
+        <input id="price" name="price" inputmode="decimal" value="{{.Draft.Price}}" required>
+        <label for="description">Опис</label>
+        <textarea id="description" name="description" maxlength="220" rows="3" required>{{.Draft.Description}}</textarea>
+        <button type="submit">Додати товар</button>
+      </form>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Товар</th><th>Розділ</th><th class="num">Ціна</th><th class="num">Дії</th></tr></thead>
+          <tbody>
+          {{range .Products}}
+          <tr>
+            <th scope="row">{{.Name}}</th><td>{{.Category}}</td><td class="num">{{money .Price}}</td>
+            <td class="num"><form method="post" action="/products/{{.ID}}/delete"
+                onsubmit="return confirm('Видалити товар з каталогу?')">
+              <button type="submit" class="link danger" aria-label="Видалити {{.Name}}">Видалити</button>
+            </form></td>
+          </tr>
+          {{else}}<tr><td colspan="4">Товарів немає.</td></tr>{{end}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {{end}}
+
+    {{if eq .Section "cart"}}
+    {{if .Cart}}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Товар</th><th class="num">Ціна</th><th class="num">Кількість</th>
+          <th class="num">Сума</th><th class="num">Дії</th></tr></thead>
+        <tbody>
+        {{range .Cart}}
+        <tr><th scope="row">{{.Name}}</th><td class="num">{{money .Price}}</td>
+          <td class="num">{{.Quantity}}</td><td class="num">{{money .Subtotal}}</td>
+          <td class="num"><form method="post" action="/cart/{{.ID}}/remove">
+            <button type="submit" class="link danger" aria-label="Прибрати {{.Name}}">Прибрати</button>
+          </form></td></tr>
+        {{end}}
+        </tbody>
+      </table>
+    </div>
+    <div class="panel checkout">
+      <div><p>До сплати</p><strong>{{money .Total}}</strong></div>
+      <form method="post" action="/checkout">
+        <button type="submit">Підтвердити демооплату</button>
+        <p class="hint">Гроші за цією операцією не списуються.</p>
+      </form>
+    </div>
+    {{else}}<p class="empty">У кошику порожньо. <a href="/">Перейти до каталогу</a></p>{{end}}
+    {{end}}
+
+    {{if eq .Section "receipt"}}
+    <div class="panel order">
+      <p class="notice ok" role="status">Демонстраційну оплату підтверджено.</p>
+      <h2>Замовлення № {{.Order.ID}}</h2>
+      <p class="hint"><time datetime="{{.Order.Day}}">{{.Order.Day}}</time></p>
+      {{range .Order.Items}}<div class="order-line"><span>{{.Name}} × {{.Quantity}}</span>
+        <strong>{{money .Subtotal}}</strong></div>{{end}}
+      <div class="order-line total"><span>Разом</span><strong>{{money .Order.Total}}</strong></div>
+        <a class="button" href="/">До каталогу</a>
+    </div>
+    {{end}}
+
+    {{if eq .Section "analytics"}}
+    {{$stats := .Stats}}
+    {{if $stats.Orders}}
+    <section class="metrics" aria-label="Підсумки продажів">
+      <article><span>Покупок</span><strong data-metric="orders">{{$stats.Orders}}</strong></article>
+      <article><span>Виторг</span><strong data-metric="revenue">{{money $stats.Revenue}}</strong></article>
+      <article><span>Середній чек</span><strong data-metric="mean">{{money $stats.Mean}}</strong></article>
+      <article><span>Медіанний чек</span><strong data-metric="median">{{money $stats.Median}}</strong></article>
+    </section>
+
+    <section class="panel chart-panel">
+      <div class="chart-head">
+        <h2>Покупці та покупки за днями</h2>
+        <p class="legend"><span>Унікальні покупці</span><span>Покупки</span></p>
+      </div>
+      <div class="plot" aria-hidden="true">
+        {{range $stats.Days}}
+        <div class="day" title="{{.Label}} · покупців {{.Buyers}}, покупок {{.Orders}}">
+          <div class="columns"><i style="height:{{.BuyersBar}}%"></i><b style="height:{{.OrdersBar}}%"></b></div>
+          <span>{{.Label}}</span>
+        </div>
+        {{end}}
+      </div>
+      <div class="extremes">
+        <div><span>Мінімум покупок</span><strong>{{$stats.MinDays}} · {{$stats.MinOrders}}</strong></div>
+        <div><span>Максимум покупок</span><strong>{{$stats.MaxDays}} · {{$stats.MaxOrders}}</strong></div>
+      </div>
+    </section>
+
+    <section class="patterns" aria-label="Популярні товари та набори">
+      <article class="panel">
+        <h2>Найпопулярніший товар</h2>
+        <p class="best">{{$stats.Best.Name}} <strong>{{$stats.Best.Count}} од.</strong></p>
+        <h3>Найчастіше беруть разом</h3>
+        <ol class="frequency">
+          {{range $stats.Companions}}<li><span>{{.Name}}</span><strong>{{.Count}}</strong></li>
+          {{else}}<li>Спільних покупок ще немає.</li>{{end}}
+        </ol>
+      </article>
+      <article class="panel">
+        <h2>Найчастіші комбінації</h2>
+        <ol class="frequency">
+          {{range $stats.Common}}<li><span>{{.Name}}</span><strong>{{.Count}}</strong></li>
+          {{else}}<li>Комбінацій ще немає.</li>{{end}}
+        </ol>
+      </article>
+      <article class="panel">
+        <h2>Найрідкісніші комбінації</h2>
+        <ol class="frequency">
+          {{range $stats.Rare}}<li><span>{{.Name}}</span><strong>{{.Count}}</strong></li>
+          {{else}}<li>Комбінацій ще немає.</li>{{end}}
+        </ol>
+      </article>
+    </section>
+
+    <section aria-labelledby="daily">
+      <h2 id="daily">Дані за днями</h2>
+      <div class="table-wrap">
+        <table id="daily-table">
+          <thead><tr><th>Дата</th><th class="num">Унікальні покупці</th><th class="num">Покупки</th></tr></thead>
+          <tbody>{{range $stats.Days}}
+            <tr><th scope="row">{{.Date}}</th><td class="num">{{.Buyers}}</td><td class="num">{{.Orders}}</td></tr>
+          {{end}}</tbody>
+        </table>
+      </div>
+    </section>
+    {{else}}<p class="empty">Покупок ще немає. Аналітика з’явиться після оплати першого замовлення.</p>{{end}}
+    {{end}}
+  </main>
+</body>
+</html>

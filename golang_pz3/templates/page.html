@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} · Кредитний реєстр</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="frame bar-inner">
+      <a class="brand" href="/">Кредитний реєстр</a>
+      <nav aria-label="Розділи">
+        <a href="/" {{if eq .Active "dashboard"}}aria-current="page"{{end}}>Аналітика</a>
+        {{range .Catalog}}
+        <a href="/records/{{.Key}}" {{if eq $.Active .Key}}aria-current="page"{{end}}>{{.Title}}</a>
+        {{end}}
+      </nav>
+    </div>
+  </header>
+
+  <main class="frame">
+    <div class="page-head">
+      <h1>{{.Title}}</h1>
+      {{if eq .Kind "list"}}
+      <a class="button primary" href="/records/{{.Resource.Key}}/new">Додати {{.Resource.Singular}}</a>
+      {{end}}
+    </div>
+    {{if .Message}}<p class="notice ok" role="status">{{.Message}}</p>{{end}}
+    {{if .Error}}<p class="notice error" role="alert">{{.Error}}</p>{{end}}
+
+    {{if eq .Kind "dashboard"}}
+    <section class="summary" aria-label="Загальні показники">
+      <article><span>Видано кредитів</span><strong>{{.Analytics.Total.Count}}</strong></article>
+      <article><span>Видана сума</span><strong>{{money .Analytics.Total.Issued}}</strong></article>
+      <article><span>Погашено</span><strong>{{money .Analytics.Total.Paid}}</strong></article>
+      <article class="balance"><span>Залишок основної суми</span>
+        <strong>{{money .Analytics.Total.Outstanding}}</strong></article>
+    </section>
+    <div class="section-head">
+      <h2>За кредитними продуктами</h2>
+      <p>Підсумки за всіма договорами. Відсотки до сум не включено.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Продукт</th><th class="num">Кредитів</th>
+          <th class="num">Видано</th><th class="num">Погашено</th>
+          <th class="num">Залишок</th></tr></thead>
+        <tbody>
+          {{range .Analytics.Products}}
+          <tr><th scope="row">{{.Name}}</th><td class="num">{{.Count}}</td>
+            <td class="num">{{money .Issued}}</td><td class="num">{{money .Paid}}</td>
+            <td class="num">{{money .Outstanding}}</td></tr>
+          {{else}}<tr><td colspan="5">Кредитних продуктів ще немає.</td></tr>{{end}}
+        </tbody>
+      </table>
+    </div>
+    <dl class="rank">
+      <div><dt>Найбільше виданих кредитів</dt><dd>{{.Analytics.Most}}</dd></div>
+      <div><dt>Найменше виданих кредитів</dt><dd>{{.Analytics.Fewest}}</dd></div>
+    </dl>
+    {{end}}
+
+    {{if eq .Kind "list"}}
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          {{range .Resource.Fields}}<th>{{.Label}}</th>{{end}}
+          <th class="actions">Дії</th>
+        </tr></thead>
+        <tbody>
+          {{range .Records}}
+          <tr>
+            {{range .Values}}<td>{{.}}</td>{{end}}
+            <td class="actions">
+              <a href="/records/{{$.Resource.Key}}/{{.ID}}/edit">Редагувати</a>
+              <form action="/records/{{$.Resource.Key}}/{{.ID}}/delete" method="post"
+                onsubmit="return confirm('Видалити цей запис?')">
+                <button class="delete" type="submit">Видалити</button>
+              </form>
+            </td>
+          </tr>
+          {{else}}<tr><td colspan="99">Поки що немає записів.</td></tr>{{end}}
+        </tbody>
+      </table>
+    </div>
+    {{end}}
+
+    {{if eq .Kind "form"}}
+    <form class="editor" method="post" action="{{.Action}}">
+      <fieldset>
+        <legend class="sr-only">{{.Title}}</legend>
+        {{range .Fields}}
+        {{$current := .Value}}
+        <label for="{{.Key}}">{{.Label}}</label>
+        {{if .Ref}}
+        <select id="{{.Key}}" name="{{.Key}}" required>
+          <option value="">Виберіть значення</option>
+          {{range .Options}}
+          <option value="{{.ID}}" {{if eq .ID $current}}selected{{end}}>{{.Label}}</option>
+          {{end}}
+        </select>
+        {{else}}
+        <input id="{{.Key}}" name="{{.Key}}" type="{{.Kind}}" value="{{.Value}}" required
+          {{if eq .Kind "number"}}min="{{.Min}}" max="{{.Max}}" step="1"
+          {{else if ne .Kind "date"}}maxlength="160"{{end}}>
+        {{end}}
+        {{end}}
+      </fieldset>
+      <div class="form-actions">
+        <button class="button primary" type="submit">Зберегти</button>
+        <a class="button secondary" href="/records/{{.Resource.Key}}">Скасувати</a>
+      </div>
+    </form>
+    {{end}}
+  </main>
+</body>
+</html>
